@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Partypilot – Finde die Party, die sich lohnt</title>
+<style>
+  :root {
+    --bg: #0f0b1a;
+    --surface: #1a1430;
+    --surface2: #241a3f;
+    --primary: #ff3d81;
+    --primary2: #a855f7;
+    --accent: #22d3ee;
+    --text: #f5f3ff;
+    --muted: #9b93b8;
+    --green: #34d399;
+    --blue: #60a5fa;
+    --purple: #c084fc;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1e1235 0%, #0f0b1a 60%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .phone {
+    width: 100%;
+    max-width: 430px;
+    background: var(--bg);
+    border-radius: 32px;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.05);
+    position: relative;
+    min-height: 780px;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    height: 34px;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .screen {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: none;
+    animation: fade .25s ease;
+  }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px);} to {opacity:1; transform:none;} }
+  .screen::-webkit-scrollbar { width: 0; }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  .topbar h1 { font-size: 22px; letter-spacing: .3px; }
+  .topbar .loc { color: var(--accent); font-size: 13px; margin-top: 2px; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface);
+    border: none; color: var(--text);
+    font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+  }
+  .icon-btn:hover { background: var(--surface2); }
+
+  /* Onboarding */
+  .onboard { text-align: center; padding-top: 20px; }
+  .logo {
+    font-size: 42px; font-weight: 800;
+    background: linear-gradient(90deg, var(--primary), var(--primary2), var(--accent));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .logo span { font-size: 46px; -webkit-text-fill-color: initial; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  .tier-card {
+    background: var(--surface);
+    border: 1.5px solid transparent;
+    border-radius: var(--radius);
+    padding: 18px;
+    text-align: left;
+    margin-bottom: 14px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .tier-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+  .tier-card.selected { border-color: var(--primary); background: linear-gradient(135deg, #2a1a4a, #1a1430); }
+  .tier-head { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .dot.green { background: var(--green); }
+  .dot.blue { background: var(--blue); }
+  .dot.purple { background: var(--purple); }
+  .tier-desc { color: var(--muted); font-size: 13px; margin: 8px 0 12px 22px; line-height: 1.4; }
+  .tier-btn {
+    margin-left: 22px;
+    background: linear-gradient(90deg, var(--primary), var(--primary2));
+    border: none; color: white; font-weight: 600;
+    padding: 8px 18px; border-radius: 10px; cursor: pointer; font-size: 13px;
+  }
+  .tier-btn:hover { opacity: .9; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 16px; text-align: center; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 8px; margin-bottom: 16px;
+  }
+  .tab {
+    flex: 1; padding: 10px; border-radius: 12px;
+    background: var(--surface); border: none; color: var(--muted);
+    font-weight: 600; cursor: pointer; font-size: 14px;
+    transition: all .15s;
+  }
+  .tab.active { background: linear-gradient(90deg, var(--primary), var(--primary2)); color: white; }
+
+  /* Event Card */
+  .event-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    cursor: pointer;
+    transition: transform .15s, background .15s;
+    border: 1px solid rgba(255,255,255,.04);
+  }
+  .event-card:hover { transform: translateY(-3px); background: var(--surface2); }
+  .event-title { font-size: 17px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .event-meta { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
+  .score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .score-pill {
+    background: linear-gradient(90deg, var(--primary), var(--primary2));
+    padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 13px;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .people-pill {
+    background: rgba(34,211,238,.12); color: var(--accent);
+    padding: 4px 10px; border-radius: 20px; font-size: 12.5px; font-weight: 600;
+  }
+  .card-actions { display: flex; gap: 8px; }
+  .action-btn {
+    flex: 1; background: var(--surface2); border: none; color: var(--text);
+    padding: 9px; border-radius: 10px; cursor: pointer; font-size: 12.5px;
+    font-weight: 600; transition: background .15s;
+  }
+  .action-btn:hover { background: #33285a; }
+  .action-btn.saved { background: linear-gradient(90deg, var(--primary), var(--primary2)); }
+
+  /* Ad Banner */
+  .ad-banner {
+    background: linear-gradient(135deg, #2d2244, #1e1833);
+    border: 1px dashed var(--muted);
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin: 14px 0;
+  }
+  .ad-banner strong { color: var(--text); display: block; font-size: 13px; margin-bottom: 4px; }
+
+  /* Bottom nav */
+  .bottom-nav {
+    display: flex;
+    background: var(--surface);
+    border-top: 1px solid rgba(255,255,255,.05);
+    padding: 8px 0;
+    flex-shrink: 0;
+  }
+  .nav-btn {
+    flex: 1; background: none; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px; cursor: pointer; font-size: 11px; font-weight: 600;
+  }
+  .nav-btn.active { color: var(--primary); }
+  .nav-btn .ico { font-size: 20px; }
+
+  /* Detail */
+  .back-btn {
+    background: var(--surface); border: none; color: var(--text);
+    width: 36px; height: 36px; border-radius: 50%;
+    font-size: 16px; cursor: pointer; margin-bottom: 14px;
+  }
+  .event-hero {
+    height: 150px;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, #3a1f5c, #1e1235);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 54px; margin-bottom: 16px;
+  }
+  .detail-title { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  .detail-meta { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  .section-label {
+    color: var(--muted); font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    margin: 20px 0 10px;
+  }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box {
+    background: var(--surface); border-radius: 14px; padding: 12px;
+  }
+  .stat-box .val { font-size: 20px; font-weight: 800; }
+  .stat-box .lbl { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .feed-item {
+    background: var(--surface); border-radius: 12px; padding: 12px;
+    margin-bottom: 8px; font-size: 13.5px;
+  }
+  .feed-item .time { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+
+  /* Lists */
+  .list-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 12px;
+  }
+  .list-head { font-weight: 700; font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .list-item { color: var(--muted); font-size: 13px; padding: 4px 0; }
+  .btn-primary {
+    background: linear-gradient(90deg, var(--primary), var(--primary2));
+    border: none; color: white; font-weight: 700;
+    padding: 12px 18px; border-radius: 12px; cursor: pointer;
+    font-size: 14px; width: 100%; margin-top: 10px;
+  }
+  .btn-secondary {
+    background: var(--surface); border: none; color: var(--text);
+    font-weight: 600; padding: 12px 18px; border-radius: 12px;
+    cursor: pointer; font-size: 14px; width: 100%; margin-top: 8px;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: absolute; inset: 0;
+    background: rgba(5,2,15,.85);
+    backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 24px;
+    padding: 22px; width: 100%; max-width: 390px;
+    max-height: 90%; overflow-y: auto;
+    animation: pop .25s ease;
+  }
+  @keyframes pop { from { transform: scale(.92); opacity: 0;} to { transform: scale(1); opacity:1;} }
+  .modal h2 { font-size: 18px; margin-bottom: 4px; }
+  .modal .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 18px; }
+  .q-block { margin-bottom: 18px; }
+  .q-label { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .q-hint { color: var(--accent); font-size: 11.5px; margin-bottom: 8px; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt {
+    background: var(--surface2); border: 1.5px solid transparent;
+    color: var(--text); padding: 8px 14px; border-radius: 10px;
+    cursor: pointer; font-size: 13px; transition: all .15s;
+  }
+  .opt:hover { background: #33285a; }
+  .opt.selected { border-color: var(--primary); background: #3a1f5c; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] {
+    flex: 1; accent-color: var(--primary);
+  }
+  .slider-val { min-width: 30px; text-align: center; font-weight: 700; color: var(--primary); }
+  .progress-bar {
+    height: 6px; background: var(--surface2); border-radius: 6px;
+    overflow: hidden; margin-bottom: 16px;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary2));
+    transition: width .3s;
+  }
+
+  /* Popup Ad */
+  .popup-ad {
+    position: absolute; inset: 0;
+    background: rgba(5,2,15,.9);
+    display: none; align-items: center; justify-content: center;
+    z-index: 60; padding: 24px;
+  }
+  .popup-ad.active { display: flex; }
+  .popup-content {
+    background: linear-gradient(135deg, #2d2244, #1e1833);
+    border-radius: 20px; padding: 28px; text-align: center;
+    max-width: 340px; width: 100%;
+  }
+  .popup-content .tag { color: var(--muted); font-size: 11px; letter-spacing: 1px; }
+  .popup-content h3 { margin: 12px 0 8px; font-size: 18px; }
+  .popup-content p { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .popup-content button {
+    background: linear-gradient(90deg, var(--primary), var(--primary2));
+    border: none; color: white; font-weight: 700;
+    padding: 10px 22px; border-radius: 10px; cursor: pointer;
+  }
+
+  .badge {
+    display: inline-block; background: rgba(52,211,153,.15);
+    color: var(--green); font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 6px; margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status-bar">
+    <span>9:41</span>
+    <span>📶 🔋</span>
+  </div>
+
+  <!-- ============ SCREEN: ONBOARDING ============ -->
+  <section id="screen-onboarding" class="screen active">
+    <div class="onboard">
+      <div class="logo"><span>🎉</span> Partypilot</div>
+      <div class="subtitle">Finde die Party, die sich wirklich lohnt.</div>
+
+      <div class="tier-card" data-tier="infogiver">
+        <div class="tier-head"><span class="dot green"></span> 🟢 Infogeber <span class="badge">-Werbung</span></div>
+        <div class="tier-desc">Beantworte kurze Fragen auf Partys (max. 2 Min.) und sieh nur dezente Banner-Werbung.</div>
+        <button class="tier-btn" onclick="chooseTier('infogiver')">Kostenlos wählen</button>
+      </div>
+
+      <div class="tier-card" data-tier="viewer">
+        <div class="tier-head"><span class="dot blue"></span> 🔵 Nur schauen</div>
+        <div class="tier-desc">Keine Fragen, aber mehr Werbung (Banner + Video-Pop-ups).</div>
+        <button class="tier-btn" onclick="chooseTier('viewer')">Kostenlos wählen</button>
+      </div>
+
+      <div class="tier-card" data-tier="premium">
+        <div class="tier-head"><span class="dot purple"></span> 🟣 Premium</div>
+        <div class="tier-desc">2 € / Woche · Keine Werbung, keine Daten, volle Kontrolle.</div>
+        <button class="tier-btn" onclick="chooseTier('premium')">2 €/Woche wählen</button>
+      </div>
+
+      <div class="hint">ℹ️ Du kannst dein Modell jederzeit im Profil wechseln.</div>
+    </div>
+  </section>
+
+  <!-- ============ SCREEN: HOME ============ -->
+  <section id="screen-home" class="screen">
+    <div class="topbar">
+      <div>
+        <h1>Dieses Wochenende</h1>
+        <div class="loc">📍 Berlin</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="icon-btn" onclick="showScreen('screen-lists')">📋</button>
+        <button class="icon-btn" onclick="showScreen('screen-profile')">👤</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-day="Fr" onclick="switchDay(this,'Fr')">Fr</button>
+      <button class="tab" data-day="Sa" onclick="switchDay(this,'Sa')">Sa</button>
+      <button class="tab" data-day="So" onclick="switchDay(this,'So')">So</button>
+    </div>
+
+    <div id="event-list"></div>
+
+    <!-- Ad banner slot (render-controlled) -->
+    <div id="ad-slot-home"></div>
+  </section>
+
+  <!-- ============ SCREEN: DETAIL ============ -->
+  <section id="screen-detail" class="screen">
+    <button class="back-btn" onclick="showScreen('screen-home')">←</button>
+    <div id="detail-content"></div>
+  </section>
+
+  <!-- ============ SCREEN: LISTS ============ -->
+  <section id="screen-lists" class="screen">
+    <div class="topbar">
+      <h1>📋 Meine Listen</h1>
+      <button class="icon-btn" onclick="showScreen('screen-home')">🏠</button>
+    </div>
+    <div id="lists-content"></div>
+  </section>
+
+  <!-- ============ SCREEN: PROFILE ============ -->
+  <section id="screen-profile" class="screen">
+    <div class="topbar">
+      <h1>👤 Profil</h1>
+      <button class="icon-btn" onclick="showScreen('screen-home')">🏠</button>
+    </div>
+    <div id="profile-content"></div>
+  </section>
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <nav class="bottom-nav" id="bottom-nav" style="display:none;">
+    <button class="nav-btn active" data-nav="screen-home" onclick="showScreen('screen-home')">
+      <span class="ico">🏠</span>Home
+    </button>
+    <button class="nav-btn" data-nav="screen-lists" onclick="showScreen('screen-lists')">
+      <span class="ico">📋</span>Listen
+    </button>
+    <button class="nav-btn" data-nav="screen-profile" onclick="showScreen('screen-profile')">
+      <span class="ico">👤</span>Profil
+    </button>
+  </nav>
+
+  <!-- ============ MODAL: QUESTIONNAIRE ============ -->
+  <div class="modal-overlay" id="q-modal">
+    <div class="modal" id="q-modal-inner"></div>
+  </div>
+
+  <!-- ============ POPUP AD ============ -->
+  <div class="popup-ad" id="popup-ad">
+    <div class="popup-content">
+      <div class="tag">WERBUNG</div>
+      <h3>🍹 Getränke-Lieferdienst</h3>
+      <p>Jetzt 20 % auf deine erste Bestellung – schnell, kalt, direkt zur Party.</p>
+      <button onclick="closePopup()">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ DATA ============ */
+const EVENTS = {
+  Fr: [
+    { id:'club-matrix', icon:'🏠', name:'Club Matrix', time:'23:00 – 06:00', genre:'Techno / House', addr:'Revaler Str. 99, Berlin',
+      score: 8.2, reports: 47, people: 450, drunk: 4, stay: '2h 15m',
+      feed: [
+        { t:'vor 5 Min', txt:'Stimmung super, aber sehr voll.' },
+        { t:'vor 12 Min', txt:'Musik top, Getränke etwas teuer.' },
+        { t:'vor 20 Min', txt:'Rein kommen war easy, Schlange ~5 Min.' }
+      ]},
+    { id:'bar25', icon:'🎪', name:'Bar 25', time:'22:00 – 05:00', genre:'Electro / Mixed', addr:'Holzmarktstraße 25, Berlin',
+      score: 7.6, reports: 31, people: 280, drunk: 5, stay: '1h 50m',
+      feed: [
+        { t:'vor 8 Min', txt:'Chillige Atmosphäre, viele Leute draußen.' },
+        { t:'vor 18 Min', txt:'Getränke lecker, bisschen lange Schlange.' }
+      ]}
+  ],
+  Sa: [
+    { id:'open-air', icon:'🌤️', name:'Open Air Festival', time:'18:00 – 02:00', genre:'Mixed / Festival', addr:'Tempelhofer Feld, Berlin',
+      score: 9.1, reports: 128, people: 1200, drunk: 3, stay: '3h 40m',
+      feed: [
+        { t:'vor 3 Min', txt:'Absolute Empfehlung! Bühne 2 ist der Hammer.' },
+        { t:'vor 9 Min', txt:'Sehr entspannte Stimmung, tolle Leute.' },
+        { t:'vor 15 Min', txt:'Einlass ging super schnell.' }
+      ]},
+    { id:'techno-keller', icon:'🔊', name:'Techno Keller', time:'23:00 – 07:00', genre:'Hard Techno', addr:'Köpenicker Str. 70, Berlin',
+      score: 8.8, reports: 74, people: 600, drunk: 6, stay: '3h 10m',
+      feed: [
+        { t:'vor 6 Min', txt:'Bass drückt richtig, Leute feiern hart.' },
+        { t:'vor 14 Min', txt:'Sehr voll, aber Stimmung kocht.' }
+      ]},
+    { id:'club-matrix', icon:'🏠', name:'Club Matrix', time:'23:00 – 06:00', genre:'Techno / House', addr:'Revaler Str. 99, Berlin',
+      score: 8.0, reports: 52, people: 480, drunk: 4, stay: '2h 30m',
+      feed: [
+        { t:'vor 7 Min', txt:'Gute Musik, aber Toiletten-Situation schwierig.' }
+      ]}
+  ],
+  So: [
+    { id:'afterhour', icon:'🌅', name:'Afterhour Lounge', time:'06:00 – 12:00', genre:'House / Chill', addr:'Kreuzberg',
+      score: 7.9, reports: 22, people: 150, drunk: 3, stay: '2h 05m',
+      feed: [
+        { t:'vor 4 Min', txt:'Perfekt für den Ausklang, entspannt.' }
+      ]},
+    { id:'sonntagsclub', icon:'🍻', name:'Sonntagsclub', time:'20:00 – 02:00', genre:'Mixed', addr:'Mitte',
+      score: 7.2, reports: 18, people: 120, drunk: 4, stay: '1h 30m',
+      feed: [
+        { t:'vor 10 Min', txt:'Kleine, gemütliche Runde – gut für unter der Woche.' }
+      ]}
+  ]
+};
+
+/* ============ STATE ============ */
+let state = {
+  tier: null,           // 'infogiver' | 'viewer' | 'premium'
+  saved: [],            // event ids
+  currentDay: 'Fr',
+  currentEvent: null,
+  answered: 12,
+  popupShown: false
+};
+
+/* ============ PERSISTENCE ============ */
+function saveState() {
+  try { localStorage.setItem('partypilot', JSON.stringify(state)); } catch(e) {}
+}
+function loadState() {
+  try {
+    const s = localStorage.getItem('partypilot');
+    if (s) state = { ...state, ...JSON.parse(s) };
+  } catch(e) {}
+}
+
+/* ============ NAVIGATION ============ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+
+  const navVisible = id !== 'screen-onboarding';
+  document.getElementById('bottom-nav').style.display = navVisible ? 'flex' : 'none';
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.nav === id);
+  });
+
+  if (id === 'screen-home') renderHome();
+  if (id === 'screen-lists') renderLists();
+  if (id === 'screen-profile') renderProfile();
+}
+
+/* ============ ONBOARDING ============ */
+function chooseTier(tier) {
+  state.tier = tier;
+  saveState();
+  showScreen('screen-home');
+  if (tier === 'viewer' && !state.popupShown) {
+    state.popupShown = true;
+    setTimeout(showPopup, 900);
+  }
+}
+
+/* ============ HOME ============ */
+function switchDay(btn, day) {
+  state.currentDay = day;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderHome();
+}
+
+function renderHome() {
+  const list = document.getElementById('event-list');
+  const events = EVENTS[state.currentDay] || [];
+  list.innerHTML = events.map(ev => renderEventCard(ev)).join('');
+
+  // Ads
+  const adSlot = document.getElementById('ad-slot-home');
+  if (state.tier === 'infogiver') {
+    adSlot.innerHTML = `<div class="ad-banner"><strong>📢 Getränke-Lieferdienst</strong>20 % auf deine erste Bestellung</div>`;
+  } else if (state.tier === 'viewer') {
+    adSlot.innerHTML = `
+      <div class="ad-banner"><strong>📢 Werbeanzeige 1</strong>Clubwear – jetzt 30 % sparen</div>
+      <div class="ad-banner"><strong>🎬 Werbevideo</strong>Tippe auf Profil, um Video zu starten (Demo)</div>`;
+  } else {
+    adSlot.innerHTML = ''; // premium: keine Werbung
+  }
+}
+
+function renderEventCard(ev) {
+  const isSaved = state.saved.includes(ev.id);
+  const scoreColor = ev.score >= 8.5 ? 'var(--green)' : ev.score >= 7.5 ? 'var(--accent)' : '#fbbf24';
+  return `
+    <div class="event-card" onclick="openEvent('${ev.id}','${state.currentDay}')">
+      <div class="event-title">${ev.icon} ${ev.name}</div>
+      <div class="event-meta">${state.currentDay} · ${ev.time} · ${ev.genre}</div>
+      <div class="score-row">
+        <span class="score-pill" style="background:linear-gradient(90deg,${scoreColor},var(--primary))">🔥 ${ev.score.toFixed(1)}/10</span>
+        <span class="people-pill">👥 ~${ev.people} Leute</span>
+      </div>
+      <div class="card-actions">
+        <button class="action-btn ${isSaved?'saved':''}" onclick="event.stopPropagation();toggleSave('${ev.id}')">
+          ${isSaved ? '★ Gemerkt' : '☆ Merken'}
+        </button>
+        <button class="action-btn" onclick="event.stopPropagation();shareEvent('${ev.id}')">↗ Teilen</button>
+      </div>
+    </div>`;
+}
+
+/* ============ SAVE / SHARE ============ */
+function toggleSave(id) {
+  const idx = state.saved.indexOf(id);
+  if (idx >= 0) state.saved.splice(idx, 1);
+  else state.saved.push(id);
+  saveState();
+  renderHome();
+}
+
+function shareEvent(id) {
+  const ev = findEvent(id);
+  if (!ev) return;
+  const text = `Ich gehe zu ${ev.name} (${state.currentDay}, ${ev.time}) – kommst du mit? 🎉`;
+  if (navigator.share) {
+    navigator.share({ title:'Partypilot', text }).catch(()=>{});
+  } else {
+    alert('Teilen-Link kopiert:\n\n' + text);
+  }
+}
+
+function findEvent(id) {
+  for (const day of Object.keys(EVENTS)) {
+    const found = EVENTS[day].find(e => e.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/* ============ DETAIL ============ */
+function openEvent(id, day) {
+  const ev = findEvent(id);
+  if (!ev) return;
+  state.currentEvent = ev;
+  const isSaved = state.saved.includes(id);
+  const container = document.getElementById('detail-content');
+
+  container.innerHTML = `
+    <div class="event-hero">${ev.icon}</div>
+    <div class="detail-title">${ev.name}</div>
+    <div class="detail-meta">${day}, ${ev.time} · ${ev.genre}</div>
+    <div class="detail-meta">📍 ${ev.addr}</div>
+
+    <div class="section-label">Live-Stimmung</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="val">🔥 ${ev.score.toFixed(1)}/10</div><div class="lbl">aus ${ev.reports} Meldungen</div></div>
+      <div class="stat-box"><div class="val">👥 ~${ev.people}</div><div class="lbl">geschätzte Leute</div></div>
+      <div class="stat-box"><div class="val">🍺 ${ev.drunk}/10</div><div class="lbl">Ø Betrunkenheit</div></div>
+      <div class="stat-box"><div class="val">⏱️ ${ev.stay}</div><div class="lbl">Ø Aufenthaltsdauer</div></div>
+    </div>
+
+    <div class="section-label">Letzte Meldungen</div>
+    ${ev.feed.map(f => `<div class="feed-item"><div class="time">${f.t}</div>${f.txt}</div>`).join('')}
+
+    <div style="display:flex;gap:8px;margin-top:18px;">
+      <button class="btn-primary" style="margin-top:0;" onclick="toggleSave('${ev.id}');openEvent('${ev.id}','${day}')">
+        ${isSaved ? '★ Gemerkt' : '☆ Merken'}
+      </button>
+      <button class="btn-secondary" style="margin-top:0;" onclick="shareEvent('${ev.id}')">↗ Teilen</button>
+    </div>
+
+    <div style="margin-top:14px;">
+      ${state.tier === 'infogiver' ? `<div class="ad-banner"><strong>📢 Getränke-Lieferdienst</strong>20 % auf deine erste Bestellung</div>` : ''}
+    </div>
+  `;
+  showScreen('screen-detail');
+
+  // Infogeber trigger: if on-site (simulated) and not answered recently
+  if (state.tier === 'infogiver') {
+    setTimeout(() => maybeShowQuestionnaire(), 600);
+  }
+}
+
+/* ============ LISTS ============ */
+function renderLists() {
+  const container = document.getElementById('lists-content');
+  if (state.saved.length === 0) {
+    container.innerHTML = `
+      <div class="list-card">
+        <div class="list-head">⭐ Meine Merkliste</div>
+        <div class="list-item">Noch keine Events gemerkt.</div>
+        <button class="btn-primary" onclick="showScreen('screen-home')">Events entdecken</button>
+      </div>`;
+    return;
+  }
+  const savedEvents = state.saved.map(id => findEvent(id)).filter(Boolean);
+  container.innerHTML = `
+    <div class="list-card">
+      <div class="list-head">⭐ Meine Merkliste (${savedEvents.length})</div>
+      ${savedEvents.map(e => `<div class="list-item">• ${e.icon} ${e.name} – 🔥 ${e.score.toFixed(1)}</div>`).join('')}
+      <button class="btn-primary" onclick="shareList()">🔗 Liste mit Freunden teilen</button>
+    </div>
+    <div class="list-card">
+      <div class="list-head">👯 „Sa mit den Jungs" (Demo)</div>
+      <div class="list-item">Geteilt von Max</div>
+      <div class="list-item">• 🏠 Club Matrix</div>
+      <div class="list-item">• 🔊 Techno Keller</div>
+    </div>
+  `;
+}
+
+function shareList() {
+  const names = state.saved.map(id => findEvent(id)?.name).filter(Boolean).join(', ');
+  const text = `Meine Partypilot-Liste: ${names}`;
+  if (navigator.share) {
+    navigator.share({ title:'Meine Partypilot-Liste', text }).catch(()=>{});
+  } else {
+    alert('Liste geteilt:\n\n' + text);
+  }
+}
+
+/* ============ PROFILE ============ */
+function renderProfile() {
+  const tierLabel = {
+    infogiver: '🟢 Infogeber',
+    viewer: '🔵 Nur schauen',
+    premium: '🟣 Premium (2 €/Woche)'
+  }[state.tier] || '—';
+
+  const container = document.getElementById('profile-content');
+  container.innerHTML = `
+    <div class="list-card">
+      <div class="list-head">👤 Max Mustermann</div>
+      <div class="list-item">Aktuelles Modell: <strong>${tierLabel}</strong></div>
+      <div class="list-item">✅ ${state.answered} Fragebögen ausgefüllt</div>
+      <div class="list-item">🏆 Rang: „Party-Späher"</div>
+    </div>
+
+    <div class="list-card">
+      <div class="list-head">Modell wechseln</div>
+      <button class="btn-secondary" onclick="chooseTier('infogiver')">🟢 Infogeber (weniger Werbung)</button>
+      <button class="btn-secondary" onclick="chooseTier('viewer')">🔵 Nur schauen (mehr Werbung)</button>
+      <button class="btn-primary" onclick="chooseTier('premium')">🟣 Premium – 2 €/Woche</button>
+    </div>
+
+    <div class="list-card">
+      <div class="list-head">Einstellungen</div>
+      <div class="list-item">🔔 Benachrichtigungen</div>
+      <div class="list-item">📍 GPS-Freigabe</div>
+      <div class="list-item">🔒 Datenschutz</div>
+    </div>
+  `;
+}
+
+/* ============ QUESTIONNAIRE MODAL ============ */
+let qState = { step: 0, answers: {} };
+
+function maybeShowQuestionnaire() {
+  // Nur Infogeber, nur wenn nicht gerade Modal offen
+  if (state.tier !== 'infogiver') return;
+  if (document.getElementById('q-modal').classList.contains('active')) return;
+
+  qState = { step: 0, answers: {} };
+  renderQuestionnaire();
+  document.getElementById('q-modal').classList.add('active');
+}
+
+const QUESTIONS = [
+  {
+    key:'duration', title:'Wie lange bist du schon hier?', hint:'⏱️ Automatisch via GPS erkannt: 1h 20m',
+    type:'single', options:['<30 Min','30–60 Min','1–2 Std','>2 Std']
+  },
+  {
+    key:'type', title:'Auf was für einer Party bist du?', hint:'📍 Automatisch via GPS erkannt: Club',
+    type:'single', options:['Club','Open Air','Bar','Privatparty','Festival']
+  },
+  {
+    key:'people', title:'Schätze: Wie viele Leute sind hier?',
+    type:'single', options:['<100','100–300','300–600','600–1000','>1000']
+  },
+  {
+    key:'mood', title:'Wie ist die Stimmung?', type:'slider', min:1, max:10, default:7
+  },
+  {
+    key:'drunk', title:'Wie betrunken fühlst du dich gerade?', type:'slider', min:0, max:10, default:3
+  }
+];
+
+function renderQuestionnaire() {
+  const inner = document.getElementById('q-modal-inner');
+  const q = QUESTIONS[qState.step];
+  const progress = ((qState.step) / QUESTIONS.length) * 100;
+
+  let body = '';
+  if (q.type === 'single') {
+    body = `<div class="options">
+      ${q.options.map(o => `<button class="opt ${qState.answers[q.key]===o?'selected':''}" onclick="selectOpt('${q.key}','${o}')">${o}</button>`).join('')}
+    </div>`;
+  } else {
+    const val = qState.answers[q.key] ?? q.default;
+    body = `
+      <div class="slider-row">
+        <span>${q.min}</span>
+        <input type="range" min="${q.min}" max="${q.max}" value="${val}" oninput="setSlider('${q.key}', this.value)" />
+        <span class="slider-val" id="slider-val-${q.key}">${val}</span>
+        <span>${q.max}</span>
+      </div>`;
+  }
+
+  inner.innerHTML = `
+    <h2>🎉 Du bist auf einer Party!</h2>
+    <div class="sub">Hilf anderen mit ${QUESTIONS.length} kurzen Fragen · ⏱️ ~90 Sekunden</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${progress}%"></div></div>
+    <div class="q-block">
+      <div class="q-label">${qState.step+1}/${QUESTIONS.length} · ${q.title}</div>
+      ${q.hint ? `<div class="q-hint">${q.hint}</div>` : ''}
+      ${body}
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-secondary" style="margin-top:0;" onclick="closeQuestionnaire()">Überspringen</button>
+      <button class="btn-primary" style="margin-top:0;" onclick="nextQuestion()">${qState.step === QUESTIONS.length-1 ? 'Absenden' : 'Weiter →'}</button>
+    </div>
+  `;
+}
+
+function selectOpt(key, val) {
+  qState.answers[key] = val;
+  renderQuestionnaire();
+}
+function setSlider(key, val) {
+  qState.answers[key] = parseInt(val);
+  const el = document.getElementById('slider-val-' + key);
+  if (el) el.textContent = val;
+}
+function nextQuestion() {
+  const q = QUESTIONS[qState.step];
+  if (qState.answers[q.key] === undefined) {
+    if (q.type === 'slider') qState.answers[q.key] = q.default;
+    else qState.answers[q.key] = q.options[0]; // default
+  }
+  if (qState.step < QUESTIONS.length - 1) {
+    qState.step++;
+    renderQuestionnaire();
+  } else {
+    // submit
+    state.answered++;
+    saveState();
+    closeQuestionnaire();
+    showToast('✅ Danke! Deine Antworten helfen anderen Partygängern.');
+  }
+}
+function closeQuestionnaire() {
+  document.getElementById('q-modal').classList.remove('active');
+}
+
+/* ============ POPUP AD ============ */
+function showPopup() {
+  if (state.tier !== 'viewer') return;
+  document.getElementById('popup-ad').classList.add('active');
+}
+function closePopup() {
+  document.getElementById('popup-ad').classList.remove('active');
+}
+
+/* ============ TOAST ============ */
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = `
+    position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+    background:linear-gradient(90deg,#ff3d81,#a855f7); color:white;
+    padding:12px 20px; border-radius:12px; font-weight:600; font-size:13px;
+    z-index:999; box-shadow:0 10px 30px rgba(255,61,129,.4);
+    animation:fade .3s ease;
+  `;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2400);
+}
+
+/* ============ INIT ============ */
+loadState();
+if (state.tier) {
+  showScreen('screen-home');
+} else {
+  showScreen('screen-onboarding');
+}
+</script>
+</body>
+</html>
